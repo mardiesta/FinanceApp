@@ -4,6 +4,7 @@ import com.example.financeapp.Transaction
 import com.example.financeapp.TransactionType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -21,6 +22,33 @@ class RoomTransactionRepositoryTest {
         assertEquals("EXPENSE", stored.type)
         assertEquals("Кофе", stored.description)
         assertEquals(3L, stored.categoryId)
+    }
+
+    @Test
+    fun mviRepository_readsOldRowsAndStoresNewTransactions() = runBlocking {
+        val dao = FakeTransactionDao()
+        dao.insert(
+            TransactionEntity(
+                id = 42,
+                description = "Старая операция",
+                amountMinor = 100_000,
+                type = "INCOME",
+                occurredAt = 1,
+                categoryId = null,
+            ),
+        )
+        val repository = MviTransactionRepository(dao)
+        repository.add(
+            com.example.financeapp.domain.Transaction(
+                amount = 250,
+                type = com.example.financeapp.domain.TransactionType.EXPENSE,
+                description = "Обед",
+            ),
+        )
+        val transactions = repository.observeTransactions().first()
+        assertEquals(42L, transactions.first().id)
+        assertEquals(750L, transactions.sumOf { it.signedAmount })
+        assertEquals(25_000L, dao.inserted.last().amountMinor)
     }
 
     @Test

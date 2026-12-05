@@ -10,6 +10,13 @@ internal object DatabaseProvider {
     @Volatile
     private var instance: AppDatabase? = null
 
+    @Volatile
+    private var repositoryInstance: MviTransactionRepository? = null
+
+    fun repository(context: Context): MviTransactionRepository = repositoryInstance ?: synchronized(this) {
+        repositoryInstance ?: MviTransactionRepository(get(context).transactionDao()).also { repositoryInstance = it }
+    }
+
     fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
         instance ?: Room.databaseBuilder<AppDatabase>(context.applicationContext, DATABASE_NAME)
             .setDriver(AndroidSQLiteDriver())
